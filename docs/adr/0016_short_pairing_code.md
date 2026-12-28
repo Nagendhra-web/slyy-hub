@@ -66,7 +66,7 @@ For a server without a next key and a 13-character host name that is 121 charact
 - Slyyd listens on a Unix socket in its data directory (directory 0700, socket 0600) and also asks the kernel who is connecting. Only its own user and root are served. The agent's user is refused by both.
 - The socket does this one thing. It cannot list, revoke or change anything, and nothing of it is reachable from the network.
 - Limits are the ones that exist: at most 10 minutes, at most 32 unused codes, single use. The audit log records `pairing.issued` with `by: "local"`, roles and expiry, never the code.
-- The default of this command is 10 minutes, the maximum of 0005, because the code usually has to reach another person first.
+- The default of this command is 10 minutes, the maximum of 0005, because the code usually has to reach another person first. Codes from `--pair` at start and from `device/issuePairing` keep their default of 5 minutes.
 
 ## Several DARTs
 
