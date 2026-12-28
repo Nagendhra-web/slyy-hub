@@ -1,6 +1,6 @@
 # 0016 One short pairing code, issued while Slyyd runs
 
-Status: proposed · Date: 2026-12-28 · Amends: 0005 (P7 code format, pairing token length) · Closes: none
+Status: proposed · Date: 2026-12-28 · Amends: 0005 (P7: a second form of the code) · Closes: none
 
 ## Context
 
@@ -19,8 +19,8 @@ Status: proposed · Date: 2026-12-28 · Amends: 0005 (P7 code format, pairing to
 | Bare UUID | 36 | Does not say which DART it belongs to. Needs a central directory that sees every pairing, and is a single point of failure for all customers. Rejected |
 | Host name and secret in clear, `host/secret` | about 40 | Chat programs turn it into a link and open it, which sends the secret to a web server log. No pin, so the first connection rests on WebPKI alone: weaker than 0005. Rejected |
 | Host name and secret; the server proves its key with a MAC made from the secret | about 52 | Keeps the pin, but adds a protocol step before authentication, on both sides. More to build and to review for 25 characters less. Rejected |
-| **A: packed code, 128-bit token and pin** | **77** | **Recommended.** Everything Haven needs is inside. No additional request, no new endpoint |
-| A': packed code, today's sizes, both pins | 163 | Same as A without any change to the sizes in 0005, but twice as long |
+| **A: packed code, sizes of 0005 unchanged** | **164** | **Recommended.** Everything Haven needs is inside: address, token, expiry and both pins at full length. No additional request, no new endpoint, no change to `racp.v1` |
+| A2: packed code, 128-bit token and pin | 77 | Half as long, but it shortens two security values, and the next key's pin would need a new field in `racp.v1`. Nobody types the code, so the length matters little. Rejected |
 
 ### Decision (proposed): option A
 
@@ -29,20 +29,23 @@ Status: proposed · Date: 2026-12-28 · Amends: 0005 (P7 code format, pairing to
 | Bytes | Field |
 | --- | --- |
 | 1 | format version, `1` |
+| 1 | number of pins, `1` or `2` |
 | 4 | expiry, Unix seconds, big endian |
-| 16 | first half of the SHA-256 of the current key's SPKI |
-| 16 | random token |
-| 1 to 253 | host name, lower case ASCII, with `:port` only if it is not 443 |
-| 4 | first bytes of the SHA-256 of everything before, prefix included |
+| 32 | random token |
+| 32 | `spki`: SHA-256 of the current key's SPKI |
+| 0 or 32 | `spki_next`: SHA-256 of the next key's SPKI |
+| 1 to 259 | host name, lower case ASCII, with `:port` only if it is not 443 |
+| 4 | CRC-32 (as in zip and PNG) of everything before, big endian |
 
-- **Meaning.** The code stands for `wss://<host>/v1/racp/ws` and the pairing token `ppt1.<base64url of the 16 bytes>`. From there on pairing runs as in 0005, unchanged. There is no short form for a connection without TLS or without a pin.
-- **128 bits.** The token is accepted once, for at most 10 minutes, and guessing is throttled per address. The pin has to resist finding a second key with the same hash, which is 2^128 work. Device tokens stay at 256 bits.
-- **The full pins.** After the pin in the code matched, Haven stores the full SPKI hash it saw. The next key's pin comes in the answer to `connection/pair`, over the connection that was just verified: `PairResult` gains the optional field `spkiNext`. Stored pairings look as they do today, so an older Haven can still read them after a rollback.
+For a server without a next key and a 13-character host name that is 121 characters.
+
+- **Meaning.** The code stands for `wss://<host>/v1/racp/ws`, the pairing token `ppt1.<base64url of the 32 bytes>` and the pins. From there on pairing runs as in 0005, unchanged. There is no short form for a connection without TLS.
+- **Same strength.** Token entropy, both SPKI hashes, single use, lifetime and the checks before the token is sent are those of the JSON object. What Haven stores after pairing is identical, so an older Haven can read it after a rollback.
 - **Checksum.** It finds incomplete copies before anything is sent. It is no protection against a forged code, and nothing relies on it as one.
-- **Confirmation.** Haven shows the server name and the time left, and connects only after the user confirms. A forged code can name any server, as it can today; the visible name is the protection.
-- **Unknown version, bad checksum, expired:** three different messages, all before a connection. Used and unknown codes stay indistinguishable for the client, as today.
-- **Old codes.** Haven keeps accepting the JSON object, and the bare `ppt1.` token with a URL. Slyyd can still print the JSON object, which the mobile apps scan. `haven.v1` keeps its field `code`; only its description changes.
-- **Secrets.** A short code is a secret for its lifetime. It is never written to a log, an error message, an argument list or a URL. `slyy_` gives secret scanners something to look for.
+- **Confirmation.** Haven shows the server name, its port if it is not 443, and the time left, and connects only after the user confirms. A forged code can name any server, as it can today; the visible name is the protection.
+- **Unknown version, incomplete, expired:** three different messages, all before a connection. The version byte and the CRC keep their place in every later version, so that an older Haven can say "newer version". Used and unknown codes stay indistinguishable for the client, as today.
+- **Old codes.** Haven keeps accepting the JSON object, and the bare `ppt1.` token with a URL. Slyyd still prints the JSON object at start and with `--json`; the mobile apps scan it.
+- **Secrets.** A short code is a secret for its lifetime. It is never written to a log, an error message or a URL. `slyy_` gives secret scanners something to look for.
 
 ## Part 2: issuing a code while Slyyd runs
 
@@ -58,10 +61,10 @@ Status: proposed · Date: 2026-12-28 · Amends: 0005 (P7 code format, pairing to
 
 ### Decision (proposed): option B
 
-- `slyyd pair --data-dir <dir> [--roles controller,approver] [--minutes 10] [--json]` prints the code to standard output and nothing anywhere else.
+- `slyyd pair --data-dir <dir> [--roles controller,approver] [--minutes 10] [--json]` prints the code to standard output and nowhere else. The pins are those of the key served at that moment.
 - Slyyd listens on a Unix socket in its data directory (directory 0700, socket 0600) and also asks the kernel who is connecting. Only its own user and root are served. The agent's user is refused by both.
 - The socket does this one thing. It cannot list, revoke or change anything, and nothing of it is reachable from the network.
-- Limits are the ones that exist: 30 seconds to 10 minutes, at most 32 unused codes, single use. The audit log records `pairing.issued` with `by: "local"`, roles and expiry, never the code.
+- Limits are the ones that exist: at most 10 minutes, at most 32 unused codes, single use. The audit log records `pairing.issued` with `by: "local"`, roles and expiry, never the code.
 - The default of this command is 10 minutes, the maximum of 0005, because the code usually has to reach another person first.
 
 ## Several DARTs
@@ -72,13 +75,22 @@ Status: proposed · Date: 2026-12-28 · Amends: 0005 (P7 code format, pairing to
 
 ## Consequences
 
-- Hub: `PairResult.spkiNext` (optional) in `racp.v1`, description and example in `haven.v1`, fixtures.
-- Slyyd: 16-byte pairing tokens for short codes, the encoder, the socket and the command.
-- Haven: a decoder in `haven-core`, storing the full hash of the key it saw and never the 16 bytes from the code, the server name in the window before connecting. `havend` has about 13 kB left below its limit; the change has to fit.
-- Mobile and desktop: nothing now. They can move to the short code later, a QR code of 77 characters is also easier to scan.
-- Rollout: Haven first, then Slyyd. An older Haven refuses a short code as "not a pairing code"; `--json` serves it.
+- Slyyd: the encoder, the socket and the command. 17 kB more, 782 kB of 1024 kB.
+- Haven: a decoder in `haven-core` and one in the window, which shows the server name before connecting. About 1 kB more code in `havend`. Its program file grows in steps of 16 kB, and this change leaves only about 400 bytes until the next step, which would put it above its 512 kB limit. The next feature in `havend` needs a decision about size first.
+- Mobile and desktop: nothing now.
+- Rollout: Haven first, then the short form. An older Haven refuses it as "not a pairing code"; `--json` serves it.
+
+## Shared interfaces that need approval
+
+| Where | Change |
+| --- | --- |
+| 0005, P7 and `docs/slyyd/spec.md`, D1 | the short form as a second form of the code |
+| `haven.v1`, `LinkPairParams.code` | description and example only. Type, limit of 2048 characters and errors stay |
+| Slyyd's command line | `slyyd pair` and its options |
+| Slyyd's audit log | `pairing.issued` gains `expiresAt` and the value `by: "local"` |
+| `racp.v1` | none |
 
 ## Open for the decision
 
-1. Option A (77 characters, 128-bit values) or A' (163, sizes of 0005 unchanged).
+1. Option A, the short form.
 2. Option B, the local command.
