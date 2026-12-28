@@ -5,7 +5,7 @@ Status: proposed · Date: 2026-12-28 · Amends: 0009 (points 1 to 3) · Concerns
 ## Context
 
 - ADR 0009 left macOS with `havend` alone and all management in the CLI. Installing takes a signature check, `./havend install` and `haven pair` in a terminal; a request from Mailr waits until someone types `haven grants approve <id>`. People who do not use a terminal cannot install Haven or answer a request.
-- ADR 0009 removed the tray for its cost while nobody looks at it: ~8.6 MB RAM and two CLI processes every 3 s, all day. It allows a consent UI again through a new ADR.
+- ADR 0009 removed the tray for its cost while nobody looks at it: ~8.6 MB RAM and two CLI processes every 3 s, all day. It allows a consent UI again through a new ADR, and pictured it inside an app that is always present, such as Slyy Desktop. This one is not always present: `havend` opens it when it is needed, so people with Mailr alone can use Haven too.
 - Since macOS 15 a launch agent needs local network access from the user. macOS attributes the question to an app only if the agent names one (`AssociatedBundleIdentifiers`).
 
 ## Decision
