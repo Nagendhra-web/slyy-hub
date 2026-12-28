@@ -20,6 +20,7 @@ Status: proposed · Date: 2026-12-28 · Amends: 0005 (P7: a second form of the c
 | Host name and secret in clear, `host/secret` | about 40 | Chat programs turn it into a link and open it, which sends the secret to a web server log. No pin, so the first connection rests on WebPKI alone: weaker than 0005. Rejected |
 | Host name and secret; the server proves its key with a MAC made from the secret | about 52 | Keeps the pin, but adds a protocol step before authentication, on both sides. More to build and to review for 25 characters less. Rejected |
 | **A: packed code, sizes of 0005 unchanged** | **164** | **Recommended.** Everything Haven needs is inside: address, token, expiry and both pins at full length. No additional request, no new endpoint, no change to `racp.v1` |
+| A1: the same bytes in base58 | 168 | Without `-` and `_`, so a double click selects all of it and no chat program formats it. Needs long division in three programs. Not chosen: Haven's window repairs what mail and chat programs usually change, and the checksum finds the rest |
 | A2: packed code, 128-bit token and pin | 77 | Half as long, but it shortens two security values, and the next key's pin would need a new field in `racp.v1`. Nobody types the code, so the length matters little. Rejected |
 
 ### Decision (proposed): option A
@@ -42,7 +43,7 @@ For a server without a next key and a 13-character host name that is 121 charact
 - **Meaning.** The code stands for `wss://<host>/v1/racp/ws`, the pairing token `ppt1.<base64url of the 32 bytes>` and the pins. From there on pairing runs as in 0005, unchanged. There is no short form for a connection without TLS.
 - **Same strength.** Token entropy, both SPKI hashes, single use, lifetime and the checks before the token is sent are those of the JSON object. What Haven stores after pairing is identical, so an older Haven can read it after a rollback.
 - **Checksum.** It finds incomplete copies before anything is sent. It is no protection against a forged code, and nothing relies on it as one.
-- **Confirmation.** Haven shows the server name, its port if it is not 443, and the time left, and connects only after the user confirms. A forged code can name any server, as it can today; the visible name is the protection.
+- **Confirmation.** Haven shows the server name, its port if it is not 443, and the time left, and connects only after the user confirms. A forged code can name any server, as it can today; the visible name is the protection. So a name in another alphabet is shown in its `xn--` form, because its letters can look like those of a well-known name.
 - **Unknown version, incomplete, expired:** three different messages, all before a connection. The version byte and the CRC keep their place in every later version, so that an older Haven can say "newer version". Used and unknown codes stay indistinguishable for the client, as today.
 - **Old codes.** Haven keeps accepting the JSON object, and the bare `ppt1.` token with a URL. Slyyd still prints the JSON object at start and with `--json`; the mobile apps scan it.
 - **Secrets.** A short code is a secret for its lifetime. It is never written to a log, an error message or a URL. `slyy_` gives secret scanners something to look for.
@@ -76,7 +77,7 @@ For a server without a next key and a 13-character host name that is 121 charact
 ## Consequences
 
 - Slyyd: the encoder, the socket and the command. 17 kB more, 782 kB of 1024 kB.
-- Haven: a decoder in `haven-core` and one in the window, which shows the server name before connecting. About 1 kB more code in `havend`. Its program file grows in steps of 16 kB, and this change leaves only about 400 bytes until the next step, which would put it above its 512 kB limit. The next feature in `havend` needs a decision about size first.
+- Haven: a decoder in `haven-core` and one in the window, which shows the server name before connecting. The decoder adds 1 kB to `havend`, and compiling its audit writer once instead of twice takes 1.1 kB away. The program file grows in steps of 16 kB. About 1.5 kB are left until the next step, which would put it above its 512 kB limit, so the next larger feature in `havend` needs a decision about size first.
 - Mobile and desktop: nothing now.
 - Rollout: Haven first, then the short form. An older Haven refuses it as "not a pairing code"; `--json` serves it.
 
