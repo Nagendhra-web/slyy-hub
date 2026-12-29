@@ -19,7 +19,7 @@ Status: proposed · Date: 2026-12-28 · Amends: 0009 (points 1 to 3) · Concerns
 
 ## Consequences
 
-- The install grows from ~0.5 MB to about 1 MB. CI fails above the existing limit of 1.1 MB.
+- `havend` alone takes 0.25 MB on disk, the app with it 0.63 MB; the download has 0.25 MB (slyy-haven 0.3.2, 2026-12-29). Without a window the installation would be below 250 KB, with it only the download is.
 - While the window is visible the app starts one `havend status --json` every 3 s; otherwise nothing.
 - The app must be in an Applications folder. It refuses to set up from the disk image or Downloads.
 - P15 becomes smaller: Haven can be installed on its own. Whether Desktop or Mailr offer the download stays open.
