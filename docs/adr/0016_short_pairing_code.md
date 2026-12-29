@@ -94,7 +94,7 @@ When a computer is lost, its device token has to stop working. `racp.v1` has `de
 ## Consequences
 
 - Slyyd: the encoder, the socket and the command. 17 kB more, 782 kB of 1024 kB.
-- Haven: a decoder in `haven-core` and one in the window, which shows the server name before connecting. The decoder adds 1 kB to `havend`, and compiling its audit writer once instead of twice takes 1.1 kB away. The program file grows in steps of 16 kB. About 1.5 kB are left until the next step, which would put it above its 512 kB limit, so the next larger feature in `havend` needs a decision about size first.
+- Haven: a decoder in `haven-core` and one in the window, which shows the server name before connecting. The decoder adds 1 kB to `havend`, and compiling its audit writer once instead of twice takes 1.1 kB away.
 - Mobile and desktop: nothing now.
 - Rollout: Haven first, then the short form. An older Haven refuses it as "not a pairing code"; `--json` serves it.
 
