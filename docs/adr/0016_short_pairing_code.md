@@ -64,9 +64,26 @@ For a server without a next key and a 13-character host name that is 121 charact
 
 - `slyyd pair --data-dir <dir> [--roles controller,approver] [--minutes 10] [--json]` prints the code to standard output and nowhere else. The pins are those of the key served at that moment.
 - Slyyd listens on a Unix socket in its data directory (directory 0700, socket 0600) and also asks the kernel who is connecting. Only its own user and root are served. The agent's user is refused by both.
-- The socket does this one thing. It cannot list, revoke or change anything, and nothing of it is reachable from the network.
+- The socket answers this command and the one of part 3, and nothing else. Nothing of it is reachable from the network.
 - Limits are the ones that exist: at most 10 minutes, at most 32 unused codes, single use. The audit log records `pairing.issued` with `by: "local"`, roles and expiry, never the code.
 - The default of this command is 10 minutes, the maximum of 0005, because the code usually has to reach another person first. Codes from `--pair` at start and from `device/issuePairing` keep their default of 5 minutes.
+
+## Part 3: removing a device on the server
+
+When a computer is lost, its device token has to stop working. `racp.v1` has `device/list` and `device/revoke`, but only for a device with the role `owner`, and no program offers them today. An operator on the server cannot remove a device at all.
+
+| Option | Verdict |
+| --- | --- |
+| Leave it to a later settings screen for `owner` devices | Right for owners, and still to be built. Until then a lost computer keeps its access |
+| Edit the device registry by hand | Needs a stop of Slyyd, which interrupts everybody, and a mistake loses all pairings. Rejected |
+| **C: command `slyyd devices`, over the socket of part 2** | **Recommended** |
+
+- `slyyd devices --data-dir <dir>` prints the paired devices: id, time of pairing, last use, roles, name. No token and no hash.
+- `slyyd devices --data-dir <dir> --remove <device id>` does what `device/revoke` does, through the same code: the token stops working, open connections close with 4401, running work of the device stops. Only a complete id is accepted, one at a time. The other devices keep their connections.
+- The same users as in part 2 are served. Whoever can use the socket can already create an `owner` device with `slyyd pair --roles owner` and revoke with that, so the command gives nobody a power they did not have.
+- The audit log records `device.revoked` as today, with `by: "local"`.
+- Every Haven pairs with the name "Slyy Haven", so the times tell the devices apart. Sending the name of the Mac would be easier to read, but it often holds a person's name; that is a separate decision.
+- Slyyd grows by 4,640 bytes, to 786,880.
 
 ## Several DARTs
 
@@ -87,11 +104,12 @@ For a server without a next key and a 13-character host name that is 121 charact
 | --- | --- |
 | 0005, P7 and `docs/slyyd/spec.md`, D1 | the short form as a second form of the code |
 | `haven.v1`, `LinkPairParams.code` | description and example only. Type, limit of 2048 characters and errors stay |
-| Slyyd's command line | `slyyd pair` and its options |
-| Slyyd's audit log | `pairing.issued` gains `expiresAt` and the value `by: "local"` |
+| Slyyd's command line | `slyyd pair` and `slyyd devices` with their options |
+| Slyyd's audit log | `pairing.issued` gains `expiresAt` and the value `by: "local"`; `device.revoked` gains the value `by: "local"` |
 | `racp.v1` | none |
 
 ## Open for the decision
 
 1. Option A, the short form.
 2. Option B, the local command.
+3. Option C, removing a device with it. Parts 1 and 2 do not depend on it.
